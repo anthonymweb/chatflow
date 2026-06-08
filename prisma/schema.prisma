@@ -1,0 +1,172 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  fullName  String
+  email     String   @unique
+  password  String
+  role      String   @default("owner") // owner | staff | admin
+  createdAt DateTime @default(now())
+
+  business   Business? @relation("BusinessOwner")
+  staffOf    Business? @relation("BusinessStaff", fields: [staffOfId], references: [id])
+  businessId String?
+  staffOfId  String?
+
+  conversations Conversation[]
+  messages     Message[]
+  bookings     Booking[]
+  orders       Order[]
+
+  @@map("users")
+}
+
+model Business {
+  id           String   @id @default(cuid())
+  businessName String
+  phoneNumber  String?
+  email        String?
+  industry     String?
+  address      String?
+  logo         String?
+  suspended    Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  owner   User   @relation("BusinessOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  ownerId String @unique
+
+  staff           User[]            @relation("BusinessStaff")
+  customers       Customer[]
+  conversations  Conversation[]
+  messages       Message[]
+  bookings       Booking[]
+  orders         Order[]
+  automationRules AutomationRule[]
+  subscription    Subscription?
+
+  @@map("businesses")
+}
+
+model Customer {
+  id        String   @id @default(cuid())
+  name      String
+  phone     String?
+  email     String?
+  tags      String?
+  notes     String?
+  createdAt DateTime @default(now())
+
+  business      Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  businessId    String
+  conversations Conversation[]
+  bookings      Booking[]
+  orders        Order[]
+
+  @@map("customers")
+}
+
+model Conversation {
+  id         String   @id @default(cuid())
+  subject    String?
+  status     String   @default("open") // open | closed
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customerId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  businessId String
+  assignedTo User?    @relation(fields: [assignedToId], references: [id])
+  assignedToId String?
+
+  messages Message[]
+
+  @@map("conversations")
+}
+
+model Message {
+  id         String   @id @default(cuid())
+  content    String
+  sender     String   // customer | business
+  status     String   @default("sent") // sent | delivered | read
+  createdAt  DateTime @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  conversationId String
+  business      Business    @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  businessId    String
+  senderId      String?
+  senderUser    User?       @relation(fields: [senderId], references: [id])
+
+  @@map("messages")
+}
+
+model Booking {
+  id         String   @id @default(cuid())
+  service    String
+  date       DateTime
+  time       String
+  status     String   @default("pending") // pending | confirmed | completed | cancelled
+  notes      String?
+  createdAt  DateTime @default(now())
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customerId String
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  businessId String
+  createdBy User?   @relation(fields: [createdById], references: [id])
+  createdById String?
+
+  @@map("bookings")
+}
+
+model Order {
+  id         String   @id @default(cuid())
+  orderNumber String
+  items      String   // JSON string
+  amount     Float
+  status     String   @default("pending") // pending | processing | shipped | delivered | cancelled
+  createdAt  DateTime @default(now())
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customerId String
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  businessId String
+  createdBy User?   @relation(fields: [createdById], references: [id])
+  createdById String?
+
+  @@map("orders")
+}
+
+model Subscription {
+  id        String   @id @default(cuid())
+  plan      String   // starter | business | premium
+  active    Boolean  @default(true)
+  startDate DateTime @default(now())
+  endDate   DateTime?
+
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  businessId String   @unique
+
+  @@map("subscriptions")
+}
+
+model AutomationRule {
+  id        String   @id @default(cuid())
+  keyword   String
+  response  String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  businessId String
+
+  @@map("automation_rules")
+}
