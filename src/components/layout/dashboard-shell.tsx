@@ -24,7 +24,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       />
       <div className="flex-1 flex flex-col overflow-hidden">
         <Navbar user={user} onMenuClick={() => setMobileOpen(true)} />
-        <main className="flex-1 bg-background">
+        <main className="flex-1 bg-background overflow-y-auto">
           {children}
         </main>
       </div>

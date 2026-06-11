@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -50,6 +50,7 @@ model Business {
   orders         Order[]
   automationRules AutomationRule[]
   subscription    Subscription?
+  whatsappAccount WhatsAppAccount?
 
   @@map("businesses")
 }
@@ -156,6 +157,21 @@ model Subscription {
   businessId String   @unique
 
   @@map("subscriptions")
+}
+
+model WhatsAppAccount {
+  id           String   @id @default(cuid())
+  phoneNumber  String
+  displayName  String?
+  status       String   @default("disconnected") // disconnected | connecting | connected
+  webhookSecret String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  businessId String   @unique
+
+  @@map("whatsapp_accounts")
 }
 
 model AutomationRule {

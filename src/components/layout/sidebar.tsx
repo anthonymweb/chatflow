@@ -16,7 +16,7 @@ import {
   ChevronLeft,
   X,
 } from "lucide-react"
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 
 const ownerLinks = [
@@ -51,6 +51,16 @@ interface SidebarProps {
 export function Sidebar({ role = "owner", mobileOpen, onMobileClose }: SidebarProps) {
   const pathname = usePathname()
   const [collapsed, setCollapsed] = useState(false)
+  const [waConnected, setWaConnected] = useState(false)
+  const [waLoading, setWaLoading] = useState(true)
+
+  useEffect(() => {
+    fetch("/api/whatsapp")
+      .then((r) => r.json())
+      .then((data) => setWaConnected(data?.status === "connected"))
+      .catch(() => {})
+      .finally(() => setWaLoading(false))
+  }, [])
 
   let links = role === "admin" ? adminLinks : role === "staff" ? staffLinks : ownerLinks
 
@@ -122,11 +132,25 @@ export function Sidebar({ role = "owner", mobileOpen, onMobileClose }: SidebarPr
       </nav>
 
       {!collapsed && (
-        <div className="p-4 border-t shrink-0">
-          <div className="flex items-center gap-3 px-3 py-2 rounded-lg bg-muted/50">
-            <div className="w-2 h-2 rounded-full bg-green-500 shrink-0" />
-            <span className="text-xs text-muted-foreground">All systems online</span>
-          </div>
+        <div className="p-4 border-t shrink-0 space-y-2">
+          <Link
+            href="/settings"
+            className="flex items-center gap-3 px-3 py-2 rounded-lg bg-muted/50 hover:bg-accent transition-colors"
+          >
+            <div className="relative">
+              <MessageSquare className="h-4 w-4 text-muted-foreground" />
+              <span className={cn(
+                "absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full border-2 border-card",
+                waConnected ? "bg-green-500" : "bg-muted-foreground"
+              )} />
+            </div>
+            <div className="flex flex-col">
+              <span className="text-xs font-medium">WhatsApp</span>
+              <span className="text-[10px] text-muted-foreground">
+                {waLoading ? "Checking..." : waConnected ? "Connected" : "Not connected"}
+              </span>
+            </div>
+          </Link>
         </div>
       )}
     </aside>

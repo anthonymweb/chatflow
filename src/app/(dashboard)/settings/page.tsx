@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useSession } from "next-auth/react"
 import { toast } from "sonner"
-import { Building2, User, Shield } from "lucide-react"
+import { Building2, User, Shield, MessageCircle, CheckCircle2, XCircle, Loader2 } from "lucide-react"
 import { PageContainer } from "@/components/layout/page-container"
 
 export default function SettingsPage() {
@@ -55,6 +55,148 @@ export default function SettingsPage() {
       toast.error("Failed to update profile")
     }
   }
+
+function WhatsAppConnect() {
+  const [waLoading, setWaLoading] = useState(true)
+  const [connecting, setConnecting] = useState(false)
+  const [account, setAccount] = useState<{ phoneNumber?: string; displayName?: string; status: string } | null>(null)
+  const [form, setForm] = useState({ phoneNumber: "", displayName: "" })
+
+  useEffect(() => {
+    fetch("/api/whatsapp")
+      .then((r) => r.json())
+      .then((data) => {
+        if (data && data.status !== "disconnected") {
+          setAccount(data)
+          setForm({ phoneNumber: data.phoneNumber || "", displayName: data.displayName || "" })
+        }
+      })
+      .catch(() => {})
+      .finally(() => setWaLoading(false))
+  }, [])
+
+  async function handleConnect(e: React.FormEvent) {
+    e.preventDefault()
+    setConnecting(true)
+    const res = await fetch("/api/whatsapp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(form),
+    })
+    setConnecting(false)
+    if (res.ok) {
+      const data = await res.json()
+      setAccount(data)
+      toast.success("WhatsApp account connected")
+    } else {
+      toast.error("Failed to connect WhatsApp account")
+    }
+  }
+
+  async function handleDisconnect() {
+    if (!confirm("Disconnect your WhatsApp account?")) return
+    const res = await fetch("/api/whatsapp/disconnect", { method: "POST" })
+    if (res.ok) {
+      setAccount(null)
+      setForm({ phoneNumber: "", displayName: "" })
+      toast.success("WhatsApp account disconnected")
+    } else {
+      toast.error("Failed to disconnect")
+    }
+  }
+
+  if (waLoading) {
+    return (
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <MessageCircle className="h-5 w-5 text-primary" />
+            <CardTitle className="text-lg">WhatsApp Connection</CardTitle>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" /> Loading...
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <MessageCircle className="h-5 w-5 text-primary" />
+            <CardTitle className="text-lg">WhatsApp Connection</CardTitle>
+          </div>
+          {account && (
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-green-600 bg-green-50 dark:bg-green-950 dark:text-green-400 px-2.5 py-1 rounded-full">
+              <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
+              Connected
+            </span>
+          )}
+        </div>
+      </CardHeader>
+      <CardContent>
+        {account ? (
+          <div className="space-y-4">
+            <div className="rounded-lg border p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-muted-foreground">Phone Number</span>
+                <span className="text-sm font-medium">{account.phoneNumber}</span>
+              </div>
+              {account.displayName && (
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">Display Name</span>
+                  <span className="text-sm font-medium">{account.displayName}</span>
+                </div>
+              )}
+            </div>
+            <Button variant="destructive" size="sm" onClick={handleDisconnect}>
+              <XCircle className="h-4 w-4 mr-1.5" />
+              Disconnect
+            </Button>
+          </div>
+        ) : (
+          <form onSubmit={handleConnect} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="wa-phone">WhatsApp Business Phone Number</Label>
+              <Input
+                id="wa-phone"
+                placeholder="+256 700 000 000"
+                value={form.phoneNumber}
+                onChange={(e) => setForm({ ...form, phoneNumber: e.target.value })}
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="wa-name">Display Name (optional)</Label>
+              <Input
+                id="wa-name"
+                placeholder="My Business"
+                value={form.displayName}
+                onChange={(e) => setForm({ ...form, displayName: e.target.value })}
+              />
+            </div>
+            <Button type="submit" disabled={connecting}>
+              {connecting ? (
+                <span className="flex items-center gap-2">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Connecting...
+                </span>
+              ) : (
+                <span className="flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4" /> Connect WhatsApp
+                </span>
+              )}
+            </Button>
+          </form>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
 
   if (loading) return <PageContainer><div className="text-center text-muted-foreground py-8">Loading...</div></PageContainer>
 
@@ -127,6 +269,9 @@ export default function SettingsPage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* WhatsApp Connection */}
+      <WhatsAppConnect />
     </div>
     </PageContainer>
   )
